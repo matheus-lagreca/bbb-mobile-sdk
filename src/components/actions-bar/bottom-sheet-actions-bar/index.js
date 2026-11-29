@@ -3,6 +3,7 @@ import React, {
 } from 'react';
 import { View } from 'react-native';
 import BottomSheet, { BottomSheetScrollView } from '@gorhom/bottom-sheet';
+import { useHeaderHeight } from '@react-navigation/elements';
 import { useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDispatch, useSelector } from 'react-redux';
@@ -20,7 +21,8 @@ import Styled from './styles';
 // Landscape: the expanded sheet never takes more than this share of the height
 const LANDSCAPE_MAX_EXPANDED_RATIO = 0.8;
 
-const currentStylesFor = (renderWithOpacity) => Styled[renderWithOpacity ? 'opacityStyles' : 'styles'];
+// The height of the library's default handle: padding 10 above and below a 4 dp indicator.
+const HANDLE_HEIGHT = 24;
 
 const BottomSheetActionsBar = ({ alwaysOpen }) => {
   // ref
@@ -34,7 +36,11 @@ const BottomSheetActionsBar = ({ alwaysOpen }) => {
   // Android nav bar (3-button mode) / iOS home indicator: the app is drawn
   // edge-to-edge, so the sheet is lifted above the bar (bottomInset) and the
   // strip behind the bar is painted with the sheet's color while it is open.
-  const { bottom: bottomInset } = useSafeAreaInsets();
+  const { top: topSafeInset, bottom: bottomInset } = useSafeAreaInsets();
+  // A screen with no header starts under the status bar, so a tall sheet must stop below it.
+  const topInset = useHeaderHeight() > 0 ? 0 : topSafeInset;
+  const [actionsBarHeight, setActionsBarHeight] = useState(0);
+  const [controlsHeight, setControlsHeight] = useState(0);
 
   const detailedInfo = useSelector((state) => state.layout.detailedInfo);
   const expandedActionsBar = useSelector((state) => state.layout.expandActionsBar);
@@ -43,6 +49,9 @@ const BottomSheetActionsBar = ({ alwaysOpen }) => {
   const renderWithOpacity = route.name === 'FullscreenWrapperScreen'
     || route.name === 'UserNotesScreen';
   const { showDebugToggle, showNotImplementedFeatures } = Settings;
+
+  const currentStyles = Styled[renderWithOpacity ? 'opacityStyles' : 'styles'];
+  const contentPadding = currentStyles.contentContainer.padding;
 
   // variables
   const handleSizeOfActionsBar = () => {
@@ -53,6 +62,8 @@ const BottomSheetActionsBar = ({ alwaysOpen }) => {
     );
   };
 
+  // The expanded point fits the bar and the rows as laid out. Until both are measured, the
+  // per-row estimate stands, so an early expand() opens near the right height.
   const snapPoints = useMemo(() => {
     if (isLandscape) {
       // Compact row of buttons, plus an expanded point with the same extra
@@ -66,18 +77,25 @@ const BottomSheetActionsBar = ({ alwaysOpen }) => {
       );
       return [LayoutConstants.ACTIONS_BAR_LANDSCAPE_HEIGHT, expanded];
     }
-    return [LayoutConstants.ACTIONS_BAR_COLLAPSED_HEIGHT, handleSizeOfActionsBar()];
-  }, [isLandscape, windowHeight]);
+    const collapsed = LayoutConstants.ACTIONS_BAR_COLLAPSED_HEIGHT;
+    const expanded = actionsBarHeight > 0 && controlsHeight > 0
+      ? Math.ceil(HANDLE_HEIGHT + 2 * contentPadding + actionsBarHeight + controlsHeight)
+      : handleSizeOfActionsBar();
+    // With dynamic sizing off the library does not sort the points: index 1 must stay the
+    // taller one.
+    return [collapsed, Math.max(expanded, collapsed + 1)];
+  }, [isLandscape, windowHeight, actionsBarHeight, controlsHeight, contentPadding]);
 
   // Landscape: cut the sides without buttons off the sheet
   const sideMargin = isLandscape && actionsBarWidth > 0
     ? Math.max((windowWidth - actionsBarWidth) / 2 - Styled.LANDSCAPE_SIDE_PADDING, 0)
     : 0;
-  const sheetStyle = [currentStylesFor(renderWithOpacity).style, { marginHorizontal: sideMargin }];
+  const sheetStyle = [currentStyles.style, { marginHorizontal: sideMargin }];
 
   const onActionsBarLayout = ({ nativeEvent: { layout } }) => {
     const width = Math.round(layout.width);
     if (width !== actionsBarWidth) setActionsBarWidth(width);
+    setActionsBarHeight(layout.height);
   };
 
   // callbacks
@@ -111,8 +129,6 @@ const BottomSheetActionsBar = ({ alwaysOpen }) => {
     }
   }, [isModalShow]);
 
-  const currentStyles = currentStylesFor(renderWithOpacity);
-
   // renders
   return (
     <>
@@ -137,6 +153,7 @@ const BottomSheetActionsBar = ({ alwaysOpen }) => {
         enablePanDownToClose={!alwaysOpen}
         enableDynamicSizing={false}
         snapPoints={snapPoints}
+        topInset={topInset}
         bottomInset={bottomInset}
         handleIndicatorStyle={currentStyles.indicatorStyle}
         style={sheetStyle}
@@ -156,7 +173,7 @@ const BottomSheetActionsBar = ({ alwaysOpen }) => {
           <View onLayout={onActionsBarLayout}>
             <ActionsBar style={isLandscape ? Styled.landscapeStyles.actionsBar : undefined} />
           </View>
-          <BottomSheetScrollView>
+          <BottomSheetScrollView onContentSizeChange={(width, height) => setControlsHeight(height)}>
             <Styled.ControlsContainer>
               <DeviceSelectorControl />
               <AudioButton />
