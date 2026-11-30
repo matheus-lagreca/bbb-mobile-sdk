@@ -14,6 +14,7 @@ import DebugControl from '../debug-control';
 import AudioButton from '../audio-button';
 import Screenshare from '../screenshare-button';
 import DeviceSelectorControl from '../audio-device-selector-control';
+import PluginSelectorRows from '../plugin-selector-rows';
 import Settings from '../../../../settings.json';
 import LayoutConstants from '../../../constants/layout';
 import Styled from './styles';
@@ -122,6 +123,13 @@ const BottomSheetActionsBar = ({ alwaysOpen }) => {
     }
   }, [expandedActionsBar]);
 
+  // A plugin row was tapped. The sheet closes itself: the drawer can expand it while a modal
+  // is already shown, and then neither the detailedInfo nor the isModalShow effect runs.
+  const closeForList = useCallback(() => {
+    dispatch(setDetailedInfo(false));
+    bottomSheetRef.current?.close?.();
+  }, []);
+
   useEffect(() => {
     if (isModalShow) {
       dispatch(setDetailedInfo(false));
@@ -175,6 +183,7 @@ const BottomSheetActionsBar = ({ alwaysOpen }) => {
           </View>
           <BottomSheetScrollView onContentSizeChange={(width, height) => setControlsHeight(height)}>
             <Styled.ControlsContainer>
+              <PluginSelectorRows onOpenList={closeForList} />
               <DeviceSelectorControl />
               <AudioButton />
               <DebugControl />

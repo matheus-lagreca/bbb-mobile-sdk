@@ -16,6 +16,7 @@ import useModalListener from '../../../hooks/listeners/use-modal-listener';
 import useAppState from '../../../hooks/use-app-state';
 import useDeviceLayout from '../../../hooks/use-device-layout';
 import AppPluginHeadlessParts from '../../../plugins/app-headless-parts';
+import AppSelectorAnnouncer from '../../../plugins/app-selector-announcer';
 import usePluginActivation from '../../../plugins/use-plugin-activation';
 import usePluginCapabilities from '../../../plugins/use-plugin-capabilities';
 import usePluginCurrentUser from '../../../plugins/use-plugin-current-user';
@@ -336,6 +337,7 @@ const DrawerNavigator = ({
       <NotifeeController />
       <ActivitySignProvider />
       <AppPluginHeadlessParts />
+      {!mainRoomBlockedByBreakout && <AppSelectorAnnouncer />}
       {!mainRoomBlockedByBreakout && <ChatPopupList />}
     </>
   );
